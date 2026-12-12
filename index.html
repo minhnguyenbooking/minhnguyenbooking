@@ -303,6 +303,23 @@
     .sizer{height:auto!important;overflow:visible}
     #voucher{transform:none!important;box-shadow:none;width:100%;padding:0}
   }
+  /* ===== Trạng thái đơn hàng (2 bước) + tình trạng tiền (tự tính) ===== */
+  .chip.s-ks{background:#FF6A5C;color:#14140F}
+  .chip.s-cf{background:var(--c-lime);color:#14140F}
+  .card:has(.s-ks){border-left-color:#FF6A5C}
+  .card:has(.s-cf){border-left-color:var(--c-lime)}
+  :root[data-theme="dark"] .chip.s-ks,:root[data-theme="dark"] .chip.s-cf{color:#14140F}
+  .pay{display:inline-block;font-size:12px;font-weight:500;padding:1px 9px;border-radius:var(--r-pill);border:1px solid var(--line);color:var(--muted)}
+  .pay.p-coc{border-color:var(--c-orange);color:var(--c-orange)}
+  .pay.p-du{border-color:var(--ok);color:var(--ok)}
+  :root[data-theme="dark"] .pay.p-du{border-color:var(--c-lime);color:var(--c-lime)}
+  .card .hotel{font-size:19px;font-weight:600;letter-spacing:-.3px;margin-top:2px;text-transform:uppercase}
+  .card .money .cost-v{color:var(--muted)}
+  .paidbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  /* ===== Tuổi các bé, ô đã cọc ===== */
+  .ages{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:6px}
+  .ages label{margin:0 0 2px;font-size:12px}
+  .depwrap{margin-top:4px}
   /* ===== Màn hình nhập mật khẩu ===== */
   .login{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
   .login-box{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);padding:28px 24px;text-align:center}
@@ -349,8 +366,7 @@ document.addEventListener("DOMContentLoaded",paintThemeBtn);
           <div><label>Booking ID</label><input id="id" readonly placeholder="Tự tạo khi lưu"></div>
           <div><label>Trạng thái</label>
             <select id="status">
-              <option>Đã đặt KS</option><option>Đã cọc</option>
-              <option>Đã thanh toán đủ</option><option>Đã hủy</option>
+              <option>Đã gửi booking KS</option><option>Đã gửi confirm KH</option>
             </select></div>
         </div>
         <label>Ngày đặt phòng</label>
@@ -359,26 +375,16 @@ document.addEventListener("DOMContentLoaded",paintThemeBtn);
 
       <fieldset>
         <legend>2. Khách hàng</legend>
-        <label>Tên khách hàng</label><input id="custName">
         <div class="row">
+          <div><label>Tên khách hàng</label><input id="custName" list="dlCust" autocomplete="off"><datalist id="dlCust"></datalist></div>
           <div><label>Điện thoại</label><input id="custPhone" inputmode="tel"></div>
-          <div><label>Email</label><input id="custEmail" type="email"></div>
         </div>
-        <div class="row">
-          <div><label>Loại khách</label><select id="custType"><option>Khách lẻ</option><option>Công ty</option><option>CTV / Đại lý</option></select></div>
-          <div><label>Nguồn khách</label><select id="source"><option>Facebook</option><option>TikTok</option><option>Zalo</option><option>Người quen</option><option>Khách cũ</option><option>Khác</option></select></div>
-        </div>
-        <label>Yêu cầu khác</label><input id="request">
-        <label>Phương thức thanh toán</label>
-        <select id="payment"><option>Chuyển khoản ngân hàng</option><option>Tiền mặt</option><option>Thẻ tín dụng</option></select>
-        <label>Ghi chú (hiện trên phiếu)</label>
-        <textarea id="note">Giá phòng đã bao gồm thuế và phí dịch vụ (Bao gồm Ăn sáng)</textarea>
       </fieldset>
 
       <fieldset>
         <legend>3. Khách sạn &amp; phòng</legend>
-        <label>Tên khách sạn</label><input id="hotel">
-        <label>Địa chỉ</label><input id="address">
+        <label>Tên khách sạn</label><input id="hotel" list="dlHotel" autocomplete="off"><datalist id="dlHotel"></datalist>
+        <label>Địa chỉ</label><input id="address" list="dlAddress" autocomplete="off"><datalist id="dlAddress"></datalist>
         <div class="row">
           <div><label>Nhận phòng</label><input id="checkIn" type="date"></div>
           <div><label>Trả phòng</label><input id="checkOut" type="date"></div>
@@ -388,7 +394,12 @@ document.addEventListener("DOMContentLoaded",paintThemeBtn);
           <div><label>Số lượng phòng</label><input id="rooms" type="number" min="1" value="1"></div>
         </div>
         <label>Loại phòng</label><input id="roomType">
-        <label>Loại giường</label><input id="bedType">
+        <div class="row">
+          <div><label>Người lớn</label><input id="adults" type="number" min="0" value="2" inputmode="numeric"></div>
+          <div><label>Trẻ em</label><input id="children" type="number" min="0" max="10" value="0" inputmode="numeric"></div>
+        </div>
+        <div class="ages" id="agesBox"></div>
+        <input id="childAges" type="hidden">
       </fieldset>
 
       <fieldset>
@@ -399,26 +410,36 @@ document.addEventListener("DOMContentLoaded",paintThemeBtn);
           <div><label>Ghi chú giường phụ</label><input id="extraBedNote"></div>
         </div>
         <div class="row">
+          <div><label>Phụ thu bé</label><input id="childFee" class="money" inputmode="numeric" value="0"></div>
+          <div><label>Ghi chú phụ thu bé</label><input id="childFeeNote"></div>
+        </div>
+        <div class="row">
           <div><label>Dịch vụ khác</label><input id="otherSvc" class="money" inputmode="numeric" value="0"></div>
           <div><label>Ghi chú dịch vụ</label><input id="otherSvcNote"></div>
         </div>
         <label>Tổng cộng</label>
         <div class="inline"><input id="total" class="money" inputmode="numeric"><button type="button" id="btnAuto">↺ Tự tính</button></div>
-        <div class="hint">Tự tính = giá × số đêm × số phòng + giường phụ + dịch vụ khác. Gõ đè nếu muốn số khác.</div>
-        <div class="row">
+        <div class="hint">Tự tính = giá × số đêm × số phòng + giường phụ + phụ thu bé + dịch vụ khác. Gõ đè nếu muốn số khác.</div>
+        <div class="row depwrap" id="depRow">
           <div><label>Khách đã trả (cọc)</label><input id="paid" class="money" inputmode="numeric" value="0"></div>
           <div><label>Còn lại (tự tính)</label><input id="due" readonly></div>
         </div>
-        <label>Hạn thanh toán phần còn lại</label><input id="dueDate" type="date">
+        <div class="paidbtns"><span class="pay" id="payTag"></span><button type="button" id="btnPaidFull">✓ Khách đã trả đủ</button></div>
       </fieldset>
 
       <fieldset class="internal">
         <legend>🔒 5. Nội bộ (KHÔNG in lên phiếu)</legend>
         <label>Nhà cung cấp (khách sạn trực tiếp / tên đại lý)</label><input id="supplier">
+        <label>Giá vốn 1 phòng / 1 đêm</label><input id="costUnit" class="money" inputmode="numeric" value="0">
         <div class="row">
-          <div><label>Giá vốn (tổng tiền trả NCC)</label><input id="cost" class="money" inputmode="numeric" value="0"></div>
-          <div><label>Lãi (tự tính)</label><input id="profit" readonly></div>
+          <div><label>Vốn giường phụ</label><input id="costExtraBed" class="money" inputmode="numeric" value="0"></div>
+          <div><label>Vốn phụ thu bé</label><input id="costChildFee" class="money" inputmode="numeric" value="0"></div>
         </div>
+        <label>Vốn dịch vụ khác</label><input id="costOther" class="money" inputmode="numeric" value="0">
+        <label>Tổng giá vốn (tổng tiền trả NCC)</label>
+        <div class="inline"><input id="cost" class="money" inputmode="numeric"><button type="button" id="btnAutoCost">↺ Tự tính</button></div>
+        <div class="hint">Tự tính = vốn phòng × số đêm × số phòng + vốn giường phụ + vốn phụ thu bé + vốn dịch vụ khác. Gõ đè nếu muốn số khác.</div>
+        <label>Lãi (tự tính)</label><input id="profit" readonly>
         <label>Đã trả nhà cung cấp?</label>
         <select id="supplierPaid"><option>Chưa trả</option><option>Đã cọc</option><option>Đã trả đủ</option></select>
         <label>Ghi chú nội bộ</label><textarea id="internalNote" placeholder="VD: mã xác nhận của khách sạn, tên sale khách sạn..."></textarea>
@@ -462,10 +483,6 @@ Sử dụng hồ bơi, wifi trong khách sạn miễn phí</textarea>
               <tr><td class="k">Booking ID:</td><td class="v" id="vId"></td></tr>
               <tr><td class="k">Tên khách hàng:</td><td class="v" id="vName"></td></tr>
               <tr><td class="k">Điện thoại:</td><td class="v" id="vPhone"></td></tr>
-              <tr><td class="k">Email:</td><td class="v" id="vEmail"></td></tr>
-              <tr><td class="k">Yêu cầu khác:</td><td class="v" id="vRequest"></td></tr>
-              <tr><td class="k">Phương thức thanh toán</td><td class="v" id="vPayment"></td></tr>
-              <tr><td class="k">Ghi chú:</td><td class="v n" id="vNote"></td></tr>
               <tr class="total"><td class="k">Tổng cộng</td><td id="vTotal"></td></tr>
               <tr id="vPaidRow"><td class="k">Đã thanh toán:</td><td class="v" id="vPaid"></td></tr>
               <tr id="vDueRow" class="due"><td class="k">Còn lại:</td><td id="vDue"></td></tr>
@@ -480,8 +497,9 @@ Sử dụng hồ bơi, wifi trong khách sạn miễn phí</textarea>
                 <tr><td class="k">Số đêm:</td><td class="v" id="vNights"></td></tr>
                 <tr><td class="k">Số lượng phòng:</td><td class="v" id="vRooms"></td></tr>
                 <tr><td class="k">Loại phòng:</td><td class="v" id="vRoomType"></td></tr>
-                <tr><td class="k">Loại giường:</td><td class="v" id="vBed"></td></tr>
+                <tr id="vPeopleRow"><td class="k">Số người:</td><td class="v" id="vPeople"></td></tr>
                 <tr><td class="k">Giường phụ:<span class="sub" id="vExtraNote"></span></td><td class="n" id="vExtra"></td></tr>
+                <tr id="vChildRow"><td class="k">Phụ thu bé:<span class="sub" id="vChildNote"></span></td><td class="n" id="vChild"></td></tr>
                 <tr><td class="k">Dịch vụ khác:<span class="sub" id="vOtherNote"></span></td><td class="n" id="vOther"></td></tr>
                 <tr><td class="k" style="vertical-align:middle">Ghi chú đơn hàng:</td><td class="n" id="vIncludes"></td></tr>
               </table>
@@ -508,7 +526,7 @@ Sử dụng hồ bơi, wifi trong khách sạn miễn phí</textarea>
   <div class="filters">
     <input class="search" id="q" placeholder="🔍 Tìm tên khách, SĐT, khách sạn, Booking ID...">
     <select id="fMonth"></select>
-    <select id="fStatus"><option value="">Tất cả trạng thái</option><option>Đã đặt KS</option><option>Đã cọc</option><option>Đã thanh toán đủ</option><option>Đã hủy</option><option value="__done">✓ Đã ở xong</option></select>
+    <select id="fStatus"><option value="">Tất cả trạng thái</option><option>Đã gửi booking KS</option><option>Đã gửi confirm KH</option><option value="__owe">💰 Còn nợ</option><option value="__done">✓ Đã ở xong</option></select>
   </div>
   <div class="stats" id="stats"></div>
   <div class="cards" id="cards"></div>
@@ -604,8 +622,8 @@ function loadHtml2canvas(){
 /* ================= KẾT NỐI MÁY CHỦ (cổng Apps Script) ================= */
 /* Trang này nằm trên GitHub Pages. Dữ liệu vẫn ở Google Sheets, đi qua "cổng" Apps Script có mật khẩu.
    Mật khẩu KHÔNG nằm trong mã: người dùng gõ lúc mở trang, trình duyệt nhớ lại (localStorage). */
-const PAGE_VERSION = '2026-12-12 · web 1';
-const NEED_SERVER = 8;   // cần Code.gs từ bản 8 trở lên
+const PAGE_VERSION = '2026-12-12 · web 3';
+const NEED_SERVER = 10;  // cần Code.gs từ bản 10 (cột người lớn/trẻ em, phụ thu bé, giá vốn chi tiết, trạng thái 2 bước)
 const GATE_URL = 'https://script.google.com/macros/s/AKfycbyrCWjdK3OHlwp8LcYafRaNnqksNqlbQ8qnwbxuHpj2Mj7DnMhX1G_0fyB5UiUhclog/exec';
 const PW_KEY = 'mn-booking-pw';
 const IS_DEMO = /[?&]demo=1/.test(location.search);
@@ -739,28 +757,38 @@ function toast(msg, ms=2500){ const t=el('toast'); t.textContent=msg; t.style.di
 
 /* ================= DỮ LIỆU ================= */
 let SETTINGS = {}, LOGO = '', BOOKINGS = [];
-const FORM_FIELDS = ['id','bookedAt','status','custName','custPhone','custEmail','custType','source','request','payment','note','hotel','address','checkIn','checkOut','nights','rooms','roomType','bedType','unitPrice','extraBed','extraBedNote','otherSvc','otherSvcNote','total','paid','due','dueDate','supplier','cost','supplierPaid','profit','includes','policy','internalNote'];
-const MONEY_FIELDS = ['unitPrice','extraBed','otherSvc','total','paid','due','cost','profit'];
+const FORM_FIELDS = ['id','bookedAt','status','custName','custPhone','hotel','address','checkIn','checkOut','nights','rooms','roomType','adults','children','childAges','unitPrice','extraBed','extraBedNote','childFee','childFeeNote','otherSvc','otherSvcNote','total','paid','due','supplier','costUnit','costExtraBed','costChildFee','costOther','cost','supplierPaid','profit','includes','policy','internalNote'];
+const MONEY_FIELDS = ['unitPrice','extraBed','childFee','otherSvc','total','paid','due','costUnit','costExtraBed','costChildFee','costOther','cost','profit'];
 const DEFAULTS = {};
-let totalManual = false, dirty = false;
+let totalManual = false, costManual = false, dirty = false;
+/* Booking đang mở (bản đầy đủ từ Sheets). Khi lưu, các ô đã bỏ khỏi biểu mẫu (email, nguồn khách...) giữ nguyên giá trị cũ. */
+let CURRENT = {};
 
 function readForm(){
-  const b = {};
+  const b = Object.assign({}, CURRENT);
   FORM_FIELDS.forEach(k => { b[k] = el(k).value; });
   MONEY_FIELDS.forEach(k => { b[k] = money(b[k]); });
   b.nights = Number(b.nights)||0; b.rooms = Number(b.rooms)||1;
+  b.adults = Number(b.adults)||0; b.children = Number(b.children)||0;
   return b;
 }
 function fillForm(b){
   if (b.status != null) b = Object.assign({}, b, { status: normStatus(b.status) });
+  CURRENT = Object.assign({}, b);
+  setStatusOptions(b.status);
+  AUTO = { address: '', custPhone: '' };
   FORM_FIELDS.forEach(k => {
     let v = b[k] ?? DEFAULTS[k] ?? '';
     if (MONEY_FIELDS.includes(k)) v = fmtMoney(v);
     el(k).value = v;
   });
+  // booking cũ (trước bản 9) chưa có người lớn/trẻ em: để trống người lớn
+  if (b.id && b.adults == null) el('adults').value = '';
+  buildAges();
   const opt = [...el('policyPreset').options].find(o => o.value === el('policy').value);
   el('policyPreset').value = opt ? opt.value : '';
   totalManual = b.total != null && money(b.total) !== autoTotal();
+  costManual = b.cost != null && money(b.cost) !== autoCost();
   dirty = false;
   syncDeleteBtn();
   render();
@@ -768,8 +796,9 @@ function fillForm(b){
 function syncDeleteBtn(){ el('btnDelete').style.display = el('id').value ? '' : 'none'; }
 function newBooking(){
   const t = new Date(), t2 = new Date(Date.now()+864e5);
-  fillForm({ bookedAt: nowLocal(), status:'Đã đặt KS', checkIn: isoDay(t), checkOut: isoDay(t2), rooms:1, extraBed:0, otherSvc:0, paid:0, cost:0, policy:el('policyPreset').options[0].value });
-  totalManual = false; render();
+  fillForm({ bookedAt: nowLocal(), status:'Đã gửi booking KS', checkIn: isoDay(t), checkOut: isoDay(t2), rooms:1, adults:2, children:0, childAges:'', extraBed:0, childFee:0, otherSvc:0, paid:0, costUnit:0, costExtraBed:0, costChildFee:0, costOther:0, policy:el('policyPreset').options[0].value });
+  CURRENT = {};
+  totalManual = false; costManual = false; render();
 }
 
 /* ================= TÍNH TOÁN ================= */
@@ -778,7 +807,72 @@ function nights(){
   return isFinite(n) && n > 0 ? n : 0;
 }
 function autoTotal(){
-  return money(el('unitPrice').value) * nights() * (Number(el('rooms').value)||1) + money(el('extraBed').value) + money(el('otherSvc').value);
+  return money(el('unitPrice').value) * nights() * (Number(el('rooms').value)||1) + money(el('extraBed').value) + money(el('childFee').value) + money(el('otherSvc').value);
+}
+function autoCost(){
+  return money(el('costUnit').value) * nights() * (Number(el('rooms').value)||1) + money(el('costExtraBed').value) + money(el('costChildFee').value) + money(el('costOther').value);
+}
+/* Tuổi các bé: số ô tuổi = số trẻ em. Lưu gộp thành chữ "5, 8" trong ô ẩn childAges. */
+function buildAges(){
+  const n = Math.max(0, Math.min(10, Number(el('children').value) || 0));
+  const old = String(el('childAges').value || '').split(',').map(s => s.trim());
+  const box = el('agesBox');
+  if (box.children.length !== n) {
+    const cur = [...box.querySelectorAll('input')].map(i => i.value);
+    box.innerHTML = Array.from({ length: n }, (_, i) =>
+      '<div><label>Tuổi bé ' + (i + 1) + '</label><input class="age" type="number" min="0" max="17" inputmode="numeric" value="' + esc(cur[i] ?? old[i] ?? '') + '"></div>').join('');
+  }
+  syncAges();
+}
+function syncAges(){
+  el('childAges').value = [...el('agesBox').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean).join(', ');
+}
+/* Trạng thái đơn hàng chỉ còn 2 bước. "Đã hủy" chỉ còn ở booking cũ (giữ để không tính vào doanh thu). */
+function setStatusOptions(cur){
+  const opts = STATUSES.concat(cur === 'Đã hủy' ? ['Đã hủy'] : []);
+  el('status').innerHTML = opts.map(x => '<option>' + esc(x) + '</option>').join('');
+}
+/* Tình trạng tiền tự tính theo số tiền: Chưa thu / Đã cọc / Đã trả đủ */
+function payState(total, paid){
+  total = Number(total) || 0; paid = Number(paid) || 0;
+  if (paid <= 0) return ['Chưa thu', 'p-chua'];
+  if (paid < total) return ['Đã cọc', 'p-coc'];
+  return ['Đã trả đủ', 'p-du'];
+}
+function payTag(total, paid){ const p = payState(total, paid); return '<span class="pay ' + p[1] + '">' + p[0] + '</span>'; }
+/* Gợi ý tên khách sạn / địa chỉ / tên khách từ các booking đã lưu (mới nhất trước) */
+let AUTO = { address: '', custPhone: '' }, HOTEL_ADDR = {}, CUST_PHONE = {};
+const keyOf = s => String(s || '').trim().toLowerCase();
+function buildSuggest(){
+  const list = BOOKINGS.slice().sort((a,b) => String(b.updatedAt || b.bookedAt).localeCompare(String(a.updatedAt || a.bookedAt)));
+  HOTEL_ADDR = {}; CUST_PHONE = {};
+  const hotels = [], addrs = [], custs = [], seenA = {};
+  list.forEach(b => {
+    const h = String(b.hotel || '').trim(), a = String(b.address || '').trim(), c = String(b.custName || '').trim();
+    if (h && !(keyOf(h) in HOTEL_ADDR)) { HOTEL_ADDR[keyOf(h)] = a; hotels.push(h); }
+    if (a && !seenA[keyOf(a)]) { seenA[keyOf(a)] = 1; addrs.push(a); }
+    if (c && !(keyOf(c) in CUST_PHONE)) { CUST_PHONE[keyOf(c)] = String(b.custPhone || '').trim(); custs.push(c); }
+  });
+  const opts = arr => arr.map(x => '<option value="' + esc(x) + '"></option>').join('');
+  el('dlHotel').innerHTML = opts(hotels); el('dlAddress').innerHTML = opts(addrs); el('dlCust').innerHTML = opts(custs);
+}
+/* Chọn tên đã có → tự điền ô đi kèm (chỉ khi ô đó đang trống hoặc do app tự điền trước đó) */
+function autoFill(fromId, map, toId){
+  const v = map[keyOf(el(fromId).value)];
+  const cur = el(toId).value.trim();
+  if (!v) {
+    // tên không còn khớp: xóa giá trị app đã tự điền trước đó (không đụng giá trị bạn tự gõ)
+    if (cur && cur === AUTO[toId]) { el(toId).value = ''; AUTO[toId] = ''; render(); }
+    return;
+  }
+  if (cur && cur !== AUTO[toId]) return;
+  el(toId).value = v; AUTO[toId] = v; render();
+}
+function peopleText(adults, children, ages){
+  const a = Number(adults) || 0, c = Number(children) || 0, parts = [];
+  if (a) parts.push(a + ' người lớn');
+  if (c) parts.push(c + ' trẻ em' + (ages ? ' (' + ages + ' tuổi)' : ''));
+  return parts.join(', ');
 }
 
 /* ================= VẼ PHIẾU ================= */
@@ -787,8 +881,11 @@ function render(){
   const n = nights();
   el('nights').value = n;
   if (!totalManual) el('total').value = fmtMoney(autoTotal());
-  const total = money(el('total').value), paid = money(el('paid').value), due = Math.max(0, total - paid);
+  if (!costManual) el('cost').value = fmtMoney(autoCost());
+  const total = money(el('total').value);
+  const paid = money(el('paid').value), due = Math.max(0, total - paid);
   el('due').value = fmtMoney(due);
+  const ps = payState(total, paid); el('payTag').className = 'pay ' + ps[1]; el('payTag').textContent = ps[0];
   el('profit').value = fmtMoney(total - money(el('cost').value));
 
   el('vLogo').innerHTML = LOGO ? ('<img src="' + (LOGO) + '" alt="">') : ('<div class="name">' + (esc(SETTINGS.company||'')) + '</div>');
@@ -796,15 +893,11 @@ function render(){
   setText('vId', el('id').value || '(lưu để tạo mã)');
   setText('vName', el('custName').value);
   setText('vPhone', el('custPhone').value);
-  setText('vEmail', el('custEmail').value);
-  setText('vRequest', el('request').value);
-  setText('vPayment', el('payment').value);
-  setText('vNote', el('note').value);
   setText('vTotal', fmtMoney(total) + ' VND');
   el('vPaidRow').style.display = paid > 0 ? '' : 'none';
   el('vDueRow').style.display = paid > 0 ? '' : 'none';
   setText('vPaid', fmtMoney(paid) + ' VND');
-  setText('vDue', fmtMoney(due) + ' VND' + (el('dueDate').value && due > 0 ? (' (hạn ' + (fmtDate(el('dueDate').value)) + ')') : ''));
+  setText('vDue', fmtMoney(due) + ' VND');
   el('vStaff').innerHTML = ('Họ tên: <b>' + (esc(SETTINGS.staffName)) + '</b><br>Điện thoại: <b>' + (esc(SETTINGS.staffPhone)) + '</b>') + (SETTINGS.staffEmail ? ('<br>Email: <b>' + (esc(SETTINGS.staffEmail)) + '</b>') : '');
 
   setText('vHotel', el('hotel').value.toUpperCase());
@@ -814,7 +907,13 @@ function render(){
   setText('vNights', n);
   setText('vRooms', el('rooms').value);
   setText('vRoomType', el('roomType').value);
-  setText('vBed', el('bedType').value);
+  const people = peopleText(el('adults').value, el('children').value, el('childAges').value);
+  setText('vPeople', people);
+  el('vPeopleRow').style.display = people ? '' : 'none';
+  const childFee = money(el('childFee').value);
+  setText('vChild', fmtMoney(childFee) + ' VND');
+  setText('vChildNote', el('childFeeNote').value ? '(' + el('childFeeNote').value + ')' : '');
+  el('vChildRow').style.display = childFee > 0 ? '' : 'none';
   setText('vExtra', fmtMoney(money(el('extraBed').value)) + ' VND');
   setText('vExtraNote', el('extraBedNote').value ? '(' + el('extraBedNote').value + ')' : '');
   setText('vOther', fmtMoney(money(el('otherSvc').value)) + ' VND');
@@ -826,7 +925,7 @@ function render(){
   el('vFoot').style.display = SETTINGS.footer ? '' : 'none';
 
   // Khối chuyển khoản + QR
-  const showBank = SETTINGS.bankAccount && due > 0 && el('payment').value === 'Chuyển khoản ngân hàng';
+  const showBank = SETTINGS.bankAccount && due > 0 && el('status').value !== 'Đã hủy';
   el('vBank').style.display = showBank ? '' : 'none';
   if (showBank){
     const info = el('id').value || 'BOOKING';
@@ -861,7 +960,8 @@ async function saveBooking(silent){
     el('id').value = saved.id; syncDeleteBtn();
     const i = BOOKINGS.findIndex(x => x.id === saved.id);
     if (i >= 0) BOOKINGS[i] = saved; else BOOKINGS.push(saved);
-    dirty = false; render(); renderList();
+    CURRENT = Object.assign({}, saved);
+    dirty = false; render(); renderList(); buildSuggest();
     if (!silent) toast('✅ Đã lưu ' + saved.id);
     return saved;
   } catch(e){
@@ -915,13 +1015,16 @@ document.querySelectorAll('#viewEdit .form-panel input, #viewEdit .form-panel se
   .forEach(el => el.addEventListener('input', () => { dirty = true; render(); }));
 el('total').addEventListener('input', () => { totalManual = true; });
 el('btnAuto').onclick = () => { totalManual = false; render(); };
+el('cost').addEventListener('input', () => { costManual = true; });
+el('btnAutoCost').onclick = () => { costManual = false; render(); };
+el('children').addEventListener('input', () => { buildAges(); render(); });
+el('agesBox').addEventListener('input', () => { syncAges(); dirty = true; render(); });
+el('btnPaidFull').onclick = () => { el('paid').value = fmtMoney(money(el('total').value)); dirty = true; render(); };
+el('hotel').addEventListener('input', () => autoFill('hotel', HOTEL_ADDR, 'address'));
+el('custName').addEventListener('input', () => autoFill('custName', CUST_PHONE, 'custPhone'));
 document.querySelectorAll('.money').forEach(el => el.addEventListener('blur', () => { el.value = fmtMoney(money(el.value)); render(); }));
 el('policyPreset').addEventListener('change', () => { if (el('policyPreset').value) el('policy').value = el('policyPreset').value; render(); });
-el('paid').addEventListener('input', () => {
-  const total = money(el('total').value), paid = money(el('paid').value);
-  if (paid > 0 && paid < total && el('status').value === 'Đã đặt KS') el('status').value = 'Đã cọc';
-  if (total > 0 && paid >= total && ['Đã đặt KS','Đã cọc'].includes(el('status').value)) el('status').value = 'Đã thanh toán đủ';
-});
+
 window.addEventListener('resize', fit);
 window.addEventListener('beforeunload', e => { if (dirty){ e.preventDefault(); e.returnValue=''; } });
 
@@ -937,11 +1040,13 @@ function showTab(id){
 }
 
 /* ================= DANH SÁCH ================= */
-const statusClass = s => ({'Đã đặt KS':'s-dat','Đã cọc':'s-coc','Đã thanh toán đủ':'s-du','Hoàn thành':'s-xong','Đã hủy':'s-huy'}[s] || '');
+const statusClass = s => ({'Đã gửi booking KS':'s-ks','Đã gửi confirm KH':'s-cf','Đã hủy':'s-huy'}[s] || '');
 function fillMonths(){
   const set = new Set(BOOKINGS.map(b => String(b.bookedAt).slice(0,7)).filter(Boolean));
   const d = new Date(); set.add(((d.getFullYear()) + '-' + (pad(d.getMonth()+1))));
-  const cur = el('fMonth').value || ((d.getFullYear()) + '-' + (pad(d.getMonth()+1)));
+  // Lần đầu: chọn tháng hiện tại. Sau đó giữ đúng lựa chọn của bạn (kể cả "Tất cả các tháng").
+  const cur = el('fMonth').dataset.ready ? el('fMonth').value : ((d.getFullYear()) + '-' + (pad(d.getMonth()+1)));
+  el('fMonth').dataset.ready = '1';
   el('fMonth').innerHTML = '<option value="">Tất cả các tháng</option>' + [...set].sort().reverse().map(m => ('<option value="' + (m) + '">Tháng ' + (m.slice(5)) + '/' + (m.slice(0,4)) + '</option>')).join('');
   el('fMonth').value = cur;
 }
@@ -961,19 +1066,36 @@ function renderList(){
   ].map(([k,v,sub]) => ('<div class="stat"><div class="k">' + (k) + '</div><div class="v">' + (v) + '</div>' + (sub ? ('<div class="s">' + (sub) + '</div>') : '') + '</div>')).join('');
 
 
-  const list = inMonth.filter(b => (!st || (st === '__done' ? stayedOut(b) : b.status === st)) &&
+  const list = inMonth.filter(b => (!st || (st === '__done' ? stayedOut(b) : st === '__owe' ? (Number(b.due) > 0 && b.status !== 'Đã hủy') : b.status === st)) &&
       (!q || [b.id,b.custName,b.custPhone,b.hotel,b.supplier].join(' ').toLowerCase().includes(q)))
     .sort((a,b) => String(b.bookedAt).localeCompare(String(a.bookedAt)));
-  el('cards').innerHTML = list.length ? list.map(b => ('<div class="card" data-id="' + (esc(b.id)) + '"><div class="top"><div><div class="id">' + (esc(b.id)) + ' · ' + (fmtDateTime(b.bookedAt).slice(0,10)) + '</div><div class="name">' + (esc(b.custName)) + (stayedOut(b) ? ('<span class="stayed' + (Number(b.due) > 0 ? ' owe' : '') + '">' + (Number(b.due) > 0 ? '✓ Đã ở xong · còn nợ' : '✓ Đã ở xong') + '</span>') : '') + '</div></div>' + statusPicker(b) + '</div><div class="meta">🏨 ' + (esc(b.hotel)) + ' · ' + (fmtDate(b.checkIn)) + ' → ' + (fmtDate(b.checkOut)) + ' · 📞 ' + (esc(b.custPhone)) + '</div><div class="money"><span>Tổng: <b>' + (fmtMoney(b.total)) + '</b></span><span class="paid-v">Đã thu: <b>' + (fmtMoney(b.paid)) + '</b></span>' + (Number(b.due) > 0 && b.status !== 'Đã hủy' ? ('<span class="due">Còn nợ: ' + (fmtMoney(b.due)) + '</span>') : '') + '<span>Lãi: <b>' + (fmtMoney(b.profit)) + '</b></span>' + (b.supplierPaid && b.supplierPaid !== 'Đã trả đủ' && b.status !== 'Đã hủy' ? ('<span>NCC: ' + (esc(b.supplierPaid)) + '</span>') : '') + '</div></div>')).join('') : '<div class="empty">Chưa có booking nào phù hợp.</div>';
+  el('cards').innerHTML = list.length ? list.map(b => {
+    const owe = Number(b.due) > 0 && b.status !== 'Đã hủy';
+    return '<div class="card" data-id="' + esc(b.id) + '">' +
+      '<div class="top"><div><div class="id">' + esc(b.id) + ' · ' + fmtDateTime(b.bookedAt).slice(0,10) + '</div>' +
+      '<div class="name">' + esc(b.custName) + (stayedOut(b) ? ('<span class="stayed' + (owe ? ' owe' : '') + '">' + (owe ? '✓ Đã ở xong · còn nợ' : '✓ Đã ở xong') + '</span>') : '') + '</div></div>' +
+      statusPicker(b) + '</div>' +
+      '<div class="hotel">🏨 ' + esc(b.hotel || '—') + '</div>' +
+      '<div class="meta">' + fmtDate(b.checkIn) + ' → ' + fmtDate(b.checkOut) + ' · 📞 ' + esc(b.custPhone) + '</div>' +
+      '<div class="money">' + payTag(b.total, b.paid) +
+        '<span>Tổng: <b>' + fmtMoney(b.total) + '</b></span>' +
+        '<span class="cost-v">Vốn: <b>' + fmtMoney(b.cost) + '</b></span>' +
+        '<span class="paid-v">Đã thu: <b>' + fmtMoney(b.paid) + '</b></span>' +
+        (owe ? ('<span class="due">Còn nợ: ' + fmtMoney(b.due) + '</span>') : '') +
+        '<span>Lãi: <b>' + fmtMoney(b.profit) + '</b></span>' +
+        (b.supplierPaid && b.supplierPaid !== 'Đã trả đủ' && b.status !== 'Đã hủy' ? ('<span>NCC: ' + esc(b.supplierPaid) + '</span>') : '') +
+      '</div></div>';
+  }).join('') : '<div class="empty">Chưa có booking nào phù hợp.</div>';
 }
-const STATUSES = ['Đã đặt KS','Đã cọc','Đã thanh toán đủ','Đã hủy'];
+const STATUSES = ['Đã gửi booking KS','Đã gửi confirm KH'];
 /* Trạng thái cũ (trước khi gọn lại) đổi sang trạng thái mới */
-const normStatus = s => ({'Mới':'Đã đặt KS','':'Đã đặt KS','Hoàn thành':'Đã thanh toán đủ'}[s] ?? s);
+const OLD_STATUSES = ['', 'Mới', 'Đã đặt KS', 'Đã cọc', 'Đã thanh toán đủ', 'Hoàn thành'];
+const normStatus = s => OLD_STATUSES.includes(String(s ?? '')) ? 'Đã gửi booking KS' : s;
 /* Khách đã ở xong = đã qua ngày trả phòng (app tự biết, không cần bấm) */
 const stayedOut = b => b.status !== 'Đã hủy' && !!b.checkOut && String(b.checkOut).slice(0,10) <= isoDay(new Date());
 function statusPicker(b){
   return '<label class="chip st-wrap ' + statusClass(b.status) + '" title="Bấm để đổi trạng thái"><select class="st-select" data-id="' + esc(b.id) + '">' +
-    STATUSES.map(x => '<option' + (x === b.status ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>';
+    STATUSES.concat(b.status === 'Đã hủy' ? ['Đã hủy'] : []).map(x => '<option' + (x === b.status ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>';
 }
 
 /* Đổi trạng thái ngay trong danh sách (không cần mở biểu mẫu) */
@@ -981,17 +1103,6 @@ async function changeStatus(sel){
   const id = sel.dataset.id, b = BOOKINGS.find(x => x.id === id);
   if (!b) return;
   const to = sel.value, nb = Object.assign({}, b, { status: to });
-  const total = Number(b.total)||0, paid = Number(b.paid)||0;
-  if (to === 'Đã thanh toán đủ' && paid < total) {
-    if (!confirm('Khách ' + (b.custName||'') + ' đã trả đủ ' + fmtMoney(total) + ' đ?\n\nApp sẽ ghi: Đã thu = ' + fmtMoney(total) + ', Còn lại = 0.')) { sel.value = b.status; return; }
-    nb.paid = total; nb.due = 0;
-  } else if (to === 'Đã cọc' && paid === 0) {
-    const ans = prompt('Khách ' + (b.custName||'') + ' đã cọc bao nhiêu tiền? (tổng ' + fmtMoney(total) + ' đ)', '');
-    if (ans === null) { sel.value = b.status; return; }
-    const dep = money(ans);
-    if (dep <= 0 || dep >= total) { toast('⚠️ Số tiền cọc phải lớn hơn 0 và nhỏ hơn tổng tiền', 4000); sel.value = b.status; return; }
-    nb.paid = dep; nb.due = total - dep;
-  }
   sel.disabled = true;
   try {
     const saved = await call('apiSaveBooking', nb);
@@ -1028,10 +1139,9 @@ function openReport(id){
   const pct = total > 0 ? Math.min(100, Math.round(paid / total * 100)) : 0;
   const margin = total > 0 ? Math.round(profit / total * 1000) / 10 : 0;
   const cancelled = b.status === 'Đã hủy';
-  const overdue = due > 0 && b.dueDate && String(b.dueDate) < isoDay(new Date());
 
   el('rpTitle').textContent = (b.custName || '(chưa có tên)');
-  el('rpSub').innerHTML = '<span>' + esc(b.id) + '</span><span class="chip ' + statusClass(b.status) + '">' + esc(b.status) + '</span>' +
+  el('rpSub').innerHTML = '<span>' + esc(b.id) + '</span><span class="chip ' + statusClass(b.status) + '">' + esc(b.status) + '</span>' + payTag(total, paid) +
     (stayedOut(b) ? '<span class="stayed' + (due > 0 ? ' owe' : '') + '">' + (due > 0 ? '✓ Đã ở xong · còn nợ' : '✓ Đã ở xong') + '</span>' : '');
 
   const kpi = (k, v, bg) => '<div class="rp-kpi" style="background:var(' + bg + ')"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
@@ -1044,21 +1154,27 @@ function openReport(id){
   h += '<div class="rp-sec"><h3>Thông tin phòng</h3>' +
     rpLine('Khách sạn', esc(b.hotel || '—')) +
     rpLine('Nhận phòng → Trả phòng', esc(fmtDate(b.checkIn)) + ' → ' + esc(fmtDate(b.checkOut)), '', nightsN + ' đêm · ' + roomsN + ' phòng') +
-    rpLine('Loại phòng / giường', esc([b.roomType, b.bedType].filter(Boolean).join(' · ') || '—')) +
-    rpLine('Khách', esc([b.custType, b.source].filter(Boolean).join(' · ') || '—'), '', esc(b.custPhone || '')) + '</div>';
+    rpLine('Loại phòng', esc(b.roomType || '—')) +
+    rpLine('Số người', esc(peopleText(b.adults, b.children, b.childAges) || '—')) +
+    rpLine('Điện thoại khách', esc(b.custPhone || '—')) + '</div>';
 
   h += '<div class="rp-sec"><h3>Tiền khách trả</h3>' +
     rpLine('Tiền phòng', fmtMoney(room), '', fmtMoney(unit) + ' × ' + nightsN + ' đêm × ' + roomsN + ' phòng') +
     (n(b.extraBed) ? rpLine('Giường phụ', fmtMoney(b.extraBed), '', esc(b.extraBedNote || '')) : '') +
+    (n(b.childFee) ? rpLine('Phụ thu bé', fmtMoney(b.childFee), '', esc(b.childFeeNote || '')) : '') +
     (n(b.otherSvc) ? rpLine('Dịch vụ khác', fmtMoney(b.otherSvc), '', esc(b.otherSvcNote || '')) : '') +
-    (total !== room + n(b.extraBed) + n(b.otherSvc) ? rpLine('Điều chỉnh tay', fmtMoney(total - room - n(b.extraBed) - n(b.otherSvc)), '', 'Tổng đã được gõ đè') : '') +
+    (total !== room + n(b.extraBed) + n(b.childFee) + n(b.otherSvc) ? rpLine('Điều chỉnh tay', fmtMoney(total - room - n(b.extraBed) - n(b.childFee) - n(b.otherSvc)), '', 'Tổng đã được gõ đè') : '') +
     rpLine('Tổng khách phải trả', fmtMoney(total) + ' đ', 'big') +
-    rpLine('Đã thu', fmtMoney(paid), 'rp-green', esc(b.payment || '')) +
-    rpLine('Còn phải thu', fmtMoney(due), due > 0 ? 'rp-red' : '', due > 0 && b.dueDate ? ('Hạn: ' + esc(fmtDate(b.dueDate)) + (overdue ? ' · ĐÃ QUÁ HẠN' : '')) : '') + '</div>';
+    rpLine('Đã thu', fmtMoney(paid), 'rp-green') +
+    rpLine('Còn phải thu', fmtMoney(due), due > 0 ? 'rp-red' : '') + '</div>';
 
   h += '<div class="rp-sec"><h3>Chi phí &amp; lãi</h3>' +
     rpLine('Nhà cung cấp', esc(b.supplier || '—')) +
-    rpLine('Giá vốn (trả nhà cung cấp)', fmtMoney(cost), '', 'Tình trạng: ' + esc(b.supplierPaid || '—')) +
+    (n(b.costUnit) ? rpLine('Vốn tiền phòng', fmtMoney(n(b.costUnit) * nightsN * roomsN), '', fmtMoney(b.costUnit) + ' × ' + nightsN + ' đêm × ' + roomsN + ' phòng') : '') +
+    (n(b.costExtraBed) ? rpLine('Vốn giường phụ', fmtMoney(b.costExtraBed)) : '') +
+    (n(b.costChildFee) ? rpLine('Vốn phụ thu bé', fmtMoney(b.costChildFee)) : '') +
+    (n(b.costOther) ? rpLine('Vốn dịch vụ khác', fmtMoney(b.costOther)) : '') +
+    rpLine('Tổng giá vốn (trả nhà cung cấp)', fmtMoney(cost), '', 'Tình trạng: ' + esc(b.supplierPaid || '—')) +
     rpLine('Lãi', fmtMoney(profit) + ' đ', 'big') +
     rpLine('Tỷ suất lãi', margin + '%', profit < 0 ? 'rp-red' : '', 'Lãi ÷ Doanh thu') + '</div>';
 
@@ -1118,7 +1234,7 @@ function startApp(){
   return call('apiInit').then(d => {
     showVersion(d.version || '');
     SETTINGS = d.settings || {}; LOGO = d.logo || ''; BOOKINGS = (d.bookings || []).map(b => Object.assign(b, { status: normStatus(b.status) }));
-    newBooking(); renderList();
+    buildSuggest(); newBooking(); renderList();
     el('toast').style.display = 'none';
   }).catch(e => {
     el('toast').style.display = 'none';
